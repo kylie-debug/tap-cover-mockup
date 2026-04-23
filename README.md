@@ -1,51 +1,85 @@
-# Tap Cover — WhatsApp Customer Journey Mockup
+# Tap Cover — WhatsApp Customer Journey Mockup (v2)
 
-Interactive prototype showing how the Tap Cover customer experience will look on WhatsApp, with a live view of what the orchestration layer is doing behind the scenes.
+Interactive HTML prototype showing how the Tap Cover customer experience looks on WhatsApp, with a live view of what the architecture is doing under the hood.
 
-**Prepared by FCB.ai for Botswana Life · April 2026**
+**Internal demo artefact** — not for client delivery. The client-facing deliverable is the proposal PDF (`../docs/Tap_Cover_Proposal_CLIENT.pdf`).
 
----
+## What this is
 
-## 🔗 Live demo
+One self-contained HTML file: `tap_cover_whatsapp_mockup.html`. No build step, no network dependencies. Opens directly in any modern browser.
 
-Once GitHub Pages is enabled on this repo, the mockup is viewable at:
-`https://<your-username>.github.io/<repo-name>/`
+## How to demo it
 
-Alternatively, download `index.html` and open it locally in any browser — the file is fully self-contained (no network dependencies).
+Double-click the file, or drag it into a browser window.
 
-## What you're looking at
+**Layout:**
+- **Left** — phone frame running the WhatsApp conversation. Tap the purple "DEMO →" bar to advance the flow.
+- **Right** — "Behind the scenes" panel showing current step, identity state, latest architecture event, policy state, and terminal-style event log.
 
-**Left side — phone frame:** WhatsApp-accurate UI running the customer conversation. Customers type text or numbers to navigate (matching the production service-template reality — no interactive buttons, no list messages).
+**Top bar:** five scenario pills + ↻ Restart button.
 
-**Right side — "Behind the scenes" panel:** current step, identity state (PROSPECT / LEGACY / TAPCOVER / BOTH), latest architecture event, policy state as it progresses, and a terminal-style event log colour-coded by event type (intent · identity · PAS call · compliance · consolidation).
+## The five scenarios
 
-**Top bar:** switch between three scenarios and restart the active one.
+### PROSPECT (default)
+Brand-new customer, not in THITO or new PAS. Full digital-first self-serve capture flow. Demonstrates navigation via Buy Policy → Funeral Cover → 1 (Tap Cover), Identity Resolver firing INSIDE the sub-flow (not session start) with 30-day TTL, Canonical Adapter parallel fan-out, full customer capture, generic regulatory disclosure, Ebacloud createPolicy, DPO payment, beneficiary capture with mandatory Omang + mobile (per §4.3).
 
-## The three scenarios
+### LEGACY
+Existing Mosako Funeral Plan holder. Identity Resolver finds them in THITO only. Shorter path (name pre-fills from THITO). Ends with customer holding both Mosako (legacy) and Tap Cover (new PAS).
 
-| Scenario | What it shows |
-|----------|---------------|
-| **PROSPECT** | Brand-new customer — not in THITO, not in the new PAS. Full capture flow: age gate → name → Omang → DOB → phone verify → NBFIRA Key Facts → tier selection → createPolicy → DPO payment → activation → beneficiary capture |
-| **LEGACY** | Existing Mosako Funeral Plan holder — found in THITO only. Reduced capture: name pre-fills from THITO, only DOB and age gate needed. At the end, identity state flips to BOTH |
-| **BOTH** | Cross-system customer with a Mosako policy (THITO) AND a Tap Cover policy (new PAS). Demonstrates the unified "View My Policies" consolidation and the in-channel Tap Cover beneficiary update |
+### TAPCOVER (three-way branch)
+Existing Tap Cover holder re-enters onboarding. Three-way branch: view existing / upgrade tier / explore family cover (cross-sell to Lore). Prevents duplicate policy creation. Demonstrates tier upgrade via PATCH Ebacloud.
 
-## Copy provenance
+### BOTH (unified policy view)
+Customer holds Mosako (THITO) and Tap Cover (new PAS). Demonstrates Policy Management Agent (extended) calling 6 endpoints via Canonical Adapter, unified policy list normalised from both middlewares, per-policy sub-menu adapted to product type, in-channel Tap Cover beneficiary update (contrast: legacy products route to callback).
 
-- **Canonical copy (verbatim from the existing Master Classifier and Policy Management Agent):** main greeting, AI disclaimer, phone-verify step, Omang/Passport prompt, age gate, full-name prompt, policy list template, payment-link message, payment confirmation
-- **New Tap Cover copy (illustrative, pending Product + Compliance sign-off):** NBFIRA Key Facts Statement, tier pricing, activation messaging, beneficiary capture prompts
+### CLAIMS (beneficiary-initiated, most sensitive)
+Policyholder is deceased. Beneficiary lodges claim via NEW Claims Agent → NEW Lodge Claim workflow. Demonstrates:
+- Three-stage progressive authentication per §4.3 Design Option 2 (recommended):
+  - Stage 1: Policy lookup
+  - Stage 2: Beneficiary match (Omang + mobile)
+  - Stage 3: OTP via SMS to registered beneficiary mobile
+- Claim capture + document upload + banking details → Ebacloud lodgeClaim
+- **Return-visit demo**: beneficiary returns 2 days later, claimant session cache (30-day TTL) recognises them, Track Claim uses NEW beneficiary-authenticated path (distinct from legacy policyholder-auth) to show status without re-authentication
 
-Each new-copy bubble is flagged in the event log.
+## Colour-coded event log
 
-## Important caveats
+- 🔵 intent — Master Classifier routing
+- 🟢 identity — Identity Resolver + session state
+- 🟠 PAS call — middleware/backend interactions
+- 🔴 compliance — disclosure, age gate, auth
+- 🟣 consolidation — cross-system merge via canonical adapter
 
-This is a **visual prototype** for conceptual review, not final UX.
+## Caveats
 
-- WhatsApp quick-reply buttons do **not** exist in the current production solution — it uses plain text service templates. The purple "DEMO →" suggestion strip above the WhatsApp input is a **demo convenience only** to let you advance the flow with one click.
-- NBFIRA disclosure wording requires Compliance sign-off before build.
-- The DPO-hosted payment page shown is a mock. The real DPO page is at `secure.3gdirectpay.com/payv2.php?ID={token}` and its appearance depends on BL's DPO account configuration (which methods are enabled — see Open Question #23 in the proposal).
-- All policy numbers, names, amounts, and timestamps are demo data.
+Visual prototype for conceptual review. Not production copy, not production UI.
 
-## Contact
+- WhatsApp button/list limits simplified for demo clarity
+- Regulatory disclosure copy illustrative (regulator TBC — Open Decision #6)
+- Cover tier pricing illustrative (Open Decision #4)
+- DPO payment page is mock (real behaviour per Open Decision #12)
+- OTP code in CLAIMS is fake (SMS gateway TBC per Open Decision #11, conditional on #9)
+- All policy numbers, names, amounts = demo data
 
-- **FCB.ai** — Kylie Denysschen — kylie@fcb.ai
-- **Botswana Life** — Sebele M. Tlhabiwe — stlhabiwe@blil.co.bw
+## Mockup ↔ Proposal alignment
+
+| Proposal element | Reflected in mockup |
+|---|---|
+| §2.2 Canonical Adapter | Shown in system log steps across scenarios |
+| §2.2 Claims Agent parent-child | CLAIMS intent routing |
+| §2.2 Track Claim dual auth paths | CLAIMS return-visit scene |
+| §2.3 Identity Resolver in sub-flows | Explicit in PROSPECT annotations |
+| §2.3 30-day TTL | System log on classification |
+| §4.3 Beneficiary auth Option 2 | Full CLAIMS demonstration |
+| §4.3 Mandatory beneficiary Omang | PROSPECT beneficiary capture |
+| §4.4 OTP via SMS | Explicit in CLAIMS Stage 3 |
+
+## v1 → v2 change log
+
+- Added TAPCOVER + CLAIMS scenarios (was: 3 scenarios, now 5)
+- Identity Resolver now fires inside sub-flows with 30-day TTL (was: session-start, 12h)
+- Removed NBFIRA references; uses generic regulatory language
+- Removed "OTP templates"; explicit SMS gateway
+- Added Canonical Adapter + Claims Agent annotations throughout
+- Beneficiary Omang now required (was: optional-with-nudge)
+- Updated all architecture annotations to match current 17-pg client proposal
+- v1 preserved as `tap_cover_whatsapp_mockup_v1_BACKUP.html`
